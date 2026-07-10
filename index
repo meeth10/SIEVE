@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIEVE — Startup Scoring Index</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg: #14120f;
+  --bg-panel: #1b1815;
+  --bg-panel-raised: #211d19;
+  --line: #35302a;
+  --line-soft: #2a2622;
+  --paper: #e8dfd0;
+  --paper-dim: #a89d8a;
+  --paper-faint: #766c5d;
+  --amber: #c98a3f;
+  --amber-bright: #e0a655;
+  --olive: #7d8461;
+  --rust: #a6502f;
+  --good: #7d9b6a;
+  --warn: #c98a3f;
+  --bad: #a6502f;
+  --shadow: 0 8px 24px rgba(0,0,0,0.4);
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{
+  background:
+    radial-gradient(ellipse at 20% -10%, rgba(201,138,63,0.07), transparent 50%),
+    radial-gradient(ellipse at 90% 10%, rgba(125,132,97,0.06), transparent 45%),
+    var(--bg);
+  color: var(--paper);
+  font-family: 'IBM Plex Mono', monospace;
+  min-height: 100vh;
+  padding: 40px 24px 100px;
+  background-attachment: fixed;
+}
+.wrap{ max-width: 1180px; margin: 0 auto; }
+
+/* ===== Header ===== */
+header{
+  display:flex; justify-content:space-between; align-items:flex-end;
+  border-bottom: 2px solid var(--line);
+  padding-bottom: 20px; margin-bottom: 32px;
+  flex-wrap: wrap; gap: 16px;
+}
+.brand h1{
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 52px;
+  letter-spacing: -0.01em;
+  color: var(--paper);
+  line-height: 1;
+}
+.brand h1 span{ color: var(--amber-bright); }
+.brand .tag{
+  font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--paper-faint); margin-top: 6px;
+}
+.header-stats{ display:flex; gap: 28px; text-align:right; }
+.header-stats .stat-num{ font-family:'Fraunces',serif; font-size:26px; color: var(--amber-bright); font-weight:600;}
+.header-stats .stat-label{ font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--paper-faint); margin-top:2px;}
+
+/* ===== Tabs ===== */
+.tabs{ display:flex; gap: 4px; margin-bottom: 28px; border-bottom: 1px solid var(--line-soft); }
+.tab-btn{
+  background:none; border:none; color:var(--paper-faint);
+  font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:0.08em; text-transform:uppercase;
+  padding: 10px 18px; cursor:pointer; border-bottom: 2px solid transparent; transition: all .15s;
+}
+.tab-btn:hover{ color: var(--paper); }
+.tab-btn.active{ color: var(--amber-bright); border-bottom-color: var(--amber); }
+.view{ display:none; }
+.view.active{ display:block; animation: fadeIn .3s ease; }
+@keyframes fadeIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+/* ===== Panels ===== */
+.panel{
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow);
+}
+.panel-title{
+  font-family:'Fraunces',serif; font-weight:600; font-size:15px;
+  text-transform: uppercase; letter-spacing:0.08em; color: var(--amber-bright);
+  margin-bottom: 18px; display:flex; align-items:center; gap:10px;
+}
+.panel-title::after{ content:''; flex:1; height:1px; background: var(--line); }
+.pillar-num{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:20px; height:20px; border:1px solid var(--amber); border-radius:50%;
+  font-size:10px; color:var(--amber-bright);
+}
+
+/* ===== Form basics ===== */
+label{ display:block; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color: var(--paper-faint); margin-bottom:6px; }
+input[type=text], select{
+  width:100%; background: var(--bg); border:1px solid var(--line); color: var(--paper);
+  font-family:'IBM Plex Mono',monospace; font-size:13px; padding:10px 12px; border-radius:2px;
+  outline:none; transition: border-color .15s;
+}
+input[type=text]:focus, select:focus{ border-color: var(--amber); }
+select{ cursor:pointer; }
+.row{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+@media(max-width:760px){ .row{ grid-template-columns:1fr; } }
+
+/* ===== Sliders ===== */
+.factor{ margin-bottom: 16px; }
+.factor-head{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
+.factor-name{ font-size:12.5px; color: var(--paper); }
+.factor-val{ font-family:'Fraunces',serif; font-size:16px; font-weight:600; color: var(--amber-bright); width:24px; text-align:right; }
+input[type=range]{
+  -webkit-appearance:none; width:100%; height:4px; background: var(--line); border-radius:2px; outline:none;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none; width:16px; height:16px; border-radius:50%;
+  background: var(--amber-bright); border: 2px solid var(--bg-panel); cursor:pointer;
+  box-shadow: 0 0 0 1px var(--amber);
+}
+input[type=range]::-moz-range-thumb{
+  width:14px; height:14px; border-radius:50%; background: var(--amber-bright); border:2px solid var(--bg-panel); cursor:pointer;
+}
+.factor-hint{ font-size:10px; color: var(--paper-faint); margin-top:4px; font-style:italic; }
+
+.pillar-grid{ display:grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
+@media(max-width:760px){ .pillar-grid{ grid-template-columns:1fr; } }
+.pillar-avg{
+  margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line);
+  display:flex; justify-content:space-between; align-items:center;
+}
+.pillar-avg-label{ font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:var(--paper-dim); }
+.pillar-avg-val{ font-family:'Fraunces',serif; font-size:22px; font-weight:700; }
+
+/* ===== Weights ===== */
+.weight-row{ display:flex; align-items:center; gap:14px; margin-bottom:12px; }
+.weight-row .wname{ width:180px; font-size:12px; color:var(--paper); flex-shrink:0; }
+.weight-row input[type=range]{ flex:1; }
+.weight-row .wval{ width:44px; text-align:right; font-family:'Fraunces',serif; font-weight:600; color:var(--amber-bright); font-size:14px; }
+.weight-total{ font-size:11px; color: var(--paper-faint); margin-top:8px; text-align:right; }
+.weight-total.balanced{ color: var(--good); }
+.weight-total.unbalanced{ color: var(--rust); }
+
+/* ===== Composite Score Display ===== */
+.composite-box{
+  display:flex; align-items:center; gap: 36px; padding: 28px;
+  background: linear-gradient(135deg, var(--bg-panel-raised), var(--bg-panel));
+  border: 1px solid var(--amber); border-radius: 4px; margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.composite-num{ font-family:'Fraunces',serif; font-size:80px; font-weight:700; line-height:1; color: var(--amber-bright); }
+.composite-meta{ flex:1; min-width:200px; }
+.composite-label{ font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--paper-faint); margin-bottom:6px;}
+.composite-verdict{ font-family:'Fraunces',serif; font-size:20px; font-style:italic; color: var(--paper); }
+.composite-sub{ font-size:11px; color: var(--paper-faint); margin-top:8px; }
+
+/* ===== Buttons ===== */
+.btn{
+  background: transparent; border:1px solid var(--amber); color: var(--amber-bright);
+  font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.08em; text-transform:uppercase;
+  padding: 11px 20px; border-radius:2px; cursor:pointer; transition: all .15s;
+}
+.btn:hover{ background: var(--amber); color: var(--bg); }
+.btn.primary{ background: var(--amber); color: var(--bg); font-weight:600; }
+.btn.primary:hover{ background: var(--amber-bright); }
+.btn.ghost{ border-color: var(--line); color: var(--paper-dim); }
+.btn.ghost:hover{ border-color: var(--paper-faint); background:none; color:var(--paper); }
+.btn-row{ display:flex; gap:10px; flex-wrap:wrap; margin-top: 20px; }
+
+/* ===== Table ===== */
+table{ width:100%; border-collapse: collapse; font-size:12.5px; }
+th{
+  text-align:left; padding: 10px 12px; font-size:10px; letter-spacing:0.08em; text-transform:uppercase;
+  color: var(--paper-faint); border-bottom: 1px solid var(--line); cursor:pointer; user-select:none;
+}
+th:hover{ color: var(--amber-bright); }
+td{ padding: 12px; border-bottom: 1px solid var(--line-soft); color: var(--paper); }
+tr:hover td{ background: rgba(201,138,63,0.04); }
+.score-pill{
+  display:inline-block; padding: 3px 10px; border-radius: 12px; font-family:'Fraunces',serif; font-weight:700; font-size:13px;
+}
+.score-high{ background: rgba(125,155,106,0.18); color: var(--good); }
+.score-mid{ background: rgba(201,138,63,0.18); color: var(--warn); }
+.score-low{ background: rgba(166,80,47,0.18); color: var(--bad); }
+.row-check{ cursor:pointer; }
+td.tname{ font-weight:600; font-family:'Fraunces',serif; font-size:14px; }
+.tag{ font-size:10px; color: var(--paper-faint); text-transform:uppercase; letter-spacing:0.05em; }
+.icon-btn{ background:none; border:none; color: var(--paper-faint); cursor:pointer; font-size:14px; padding:2px 6px; }
+.icon-btn:hover{ color: var(--rust); }
+
+/* ===== Empty state ===== */
+.empty{ text-align:center; padding: 60px 20px; color: var(--paper-faint); }
+.empty .big{ font-family:'Fraunces',serif; font-size:22px; font-style:italic; color: var(--paper-dim); margin-bottom:8px;}
+
+/* ===== GitHub sync bar ===== */
+.sync-bar{
+  display:flex; align-items:center; gap:12px; padding: 12px 18px; background: var(--bg-panel);
+  border: 1px solid var(--line); border-radius: 3px; margin-bottom: 20px; flex-wrap:wrap; font-size:11px;
+}
+.sync-dot{ width:8px; height:8px; border-radius:50%; background: var(--rust); flex-shrink:0; }
+.sync-dot.connected{ background: var(--good); box-shadow: 0 0 6px var(--good); }
+.sync-status{ color: var(--paper-faint); flex:1; min-width:150px; }
+.sync-bar input{ max-width: 220px; }
+
+/* Modal */
+.modal-bg{
+  display:none; position:fixed; inset:0; background: rgba(0,0,0,0.6); z-index:100;
+  align-items:center; justify-content:center; padding:20px;
+}
+.modal-bg.active{ display:flex; }
+.modal{
+  background: var(--bg-panel-raised); border:1px solid var(--line); border-radius:4px; padding:28px;
+  max-width: 420px; width:100%; box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+}
+.modal h3{ font-family:'Fraunces',serif; font-size:20px; margin-bottom: 16px; color: var(--amber-bright); }
+.modal .field{ margin-bottom:14px; }
+.modal .btn-row{ margin-top:20px; justify-content:flex-end; }
+
+/* Compare view */
+.compare-select{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+.compare-chip{
+  padding: 6px 14px; border:1px solid var(--line); border-radius: 20px; font-size:11px;
+  cursor:pointer; color: var(--paper-dim); transition: all .15s;
+}
+.compare-chip.selected{ border-color: var(--amber); color: var(--amber-bright); background: rgba(201,138,63,0.1); }
+.chart-box{ background: var(--bg); border:1px solid var(--line-soft); border-radius:3px; padding: 20px; }
+
+::-webkit-scrollbar{ width:10px; height:10px; }
+::-webkit-scrollbar-track{ background: var(--bg); }
+::-webkit-scrollbar-thumb{ background: var(--line); border-radius: 5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <h1>SIEVE<span>.</span></h1>
+      <div class="tag">Porter × Business Model × Customer × Team × Timing — one composite index</div>
+    </div>
+    <div class="header-stats">
+      <div>
+        <div class="stat-num" id="stat-count">0</div>
+        <div class="stat-label">Scored</div>
+      </div>
+      <div>
+        <div class="stat-num" id="stat-avg">—</div>
+        <div class="stat-label">Avg Index</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="sync-bar">
+    <div class="sync-dot" id="sync-dot"></div>
+    <div class="sync-status" id="sync-status">Not connected — scores stay local to this session only</div>
+    <button class="btn ghost" id="btn-connect">Connect GitHub</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-view="score">Score a Startup</button>
+    <button class="tab-btn" data-view="library">Library</button>
+    <button class="tab-btn" data-view="compare">Compare</button>
+  </div>
+
+  <!-- ============ SCORE VIEW ============ -->
+  <div class="view active" id="view-score">
+
+    <div class="panel">
+      <div class="panel-title">Identity</div>
+      <div class="row">
+        <div>
+          <label>Startup Name</label>
+          <input type="text" id="in-name" placeholder="e.g. Ferrous Labs">
+        </div>
+        <div>
+          <label>Sector</label>
+          <select id="in-sector">
+            <option>SaaS / Software</option>
+            <option>Marketplace</option>
+            <option>D2C / Consumer</option>
+            <option>Fintech</option>
+            <option>Hardware / Deep Tech</option>
+            <option>Healthcare / Biotech</option>
+            <option>Enterprise / B2B</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label>Stage</label>
+          <select id="in-stage">
+            <option value="preseed">Pre-seed</option>
+            <option value="seed" selected>Seed</option>
+            <option value="seriesa">Series A</option>
+            <option value="growth">Growth</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pillar 1 -->
+    <div class="panel">
+      <div class="panel-title"><span class="pillar-num">1</span> Market Structure — Porter's Five Forces</div>
+      <div class="pillar-grid" id="pillar-market"></div>
+      <div class="pillar-avg"><span class="pillar-avg-label">Pillar Score</span><span class="pillar-avg-val" id="avg-market">—</span></div>
+    </div>
+
+    <!-- Pillar 2 -->
+    <div class="panel">
+      <div class="panel-title"><span class="pillar-num">2</span> Business Model Quality</div>
+      <div class="pillar-grid" id="pillar-model"></div>
+      <div class="pillar-avg"><span class="pillar-avg-label">Pillar Score</span><span class="pillar-avg-val" id="avg-model">—</span></div>
+    </div>
+
+    <!-- Pillar 3 -->
+    <div class="panel">
+      <div class="panel-title"><span class="pillar-num">3</span> Customer / Demand Strength</div>
+      <div class="pillar-grid" id="pillar-customer"></div>
+      <div class="pillar-avg"><span class="pillar-avg-label">Pillar Score</span><span class="pillar-avg-val" id="avg-customer">—</span></div>
+    </div>
+
+    <!-- Pillar 4 -->
+    <div class="panel">
+      <div class="panel-title"><span class="pillar-num">4</span> Team &amp; Execution</div>
+      <div class="pillar-grid" id="pillar-team"></div>
+      <div class="pillar-avg"><span class="pillar-avg-label">Pillar Score</span><span class="pillar-avg-val" id="avg-team">—</span></div>
+    </div>
+
+    <!-- Pillar 5 -->
+    <div class="panel">
+      <div class="panel-title"><span class="pillar-num">5</span> Timing &amp; Capital Efficiency</div>
+      <div class="pillar-grid" id="pillar-timing"></div>
+      <div class="pillar-avg"><span class="pillar-avg-label">Pillar Score</span><span class="pillar-avg-val" id="avg-timing">—</span></div>
+    </div>
+
+    <!-- Weights -->
+    <div class="panel">
+      <div class="panel-title">Pillar Weights <span style="font-size:10px; color:var(--paper-faint); text-transform:none; letter-spacing:0; margin-left:8px;">— stage preset applied, adjust freely</span></div>
+      <div id="weights-container"></div>
+      <div class="weight-total" id="weight-total">100% allocated</div>
+    </div>
+
+    <!-- Composite -->
+    <div class="composite-box">
+      <div class="composite-num" id="composite-score">—</div>
+      <div class="composite-meta">
+        <div class="composite-label">Sieve Index</div>
+        <div class="composite-verdict" id="composite-verdict">Fill in scores to generate an index</div>
+        <div class="composite-sub" id="composite-sub"></div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn primary" id="btn-save">Save to Library</button>
+      <button class="btn ghost" id="btn-reset">Reset Form</button>
+    </div>
+  </div>
+
+  <!-- ============ LIBRARY VIEW ============ -->
+  <div class="view" id="view-library">
+    <div class="panel" id="library-panel">
+      <div class="panel-title">Scored Startups</div>
+      <div id="library-content"></div>
+    </div>
+  </div>
+
+  <!-- ============ COMPARE VIEW ============ -->
+  <div class="view" id="view-compare">
+    <div class="panel">
+      <div class="panel-title">Select Startups to Compare</div>
+      <div class="compare-select" id="compare-select"></div>
+      <div class="chart-box">
+        <canvas id="radar-chart" height="360"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Ranked Table</div>
+      <div id="compare-table"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- GitHub connect modal -->
+<div class="modal-bg" id="modal-connect">
+  <div class="modal">
+    <h3>Connect GitHub</h3>
+    <div class="field">
+      <label>Personal Access Token</label>
+      <input type="text" id="gh-token" placeholder="ghp_...">
+    </div>
+    <div class="field">
+      <label>Repo (owner/name)</label>
+      <input type="text" id="gh-repo" placeholder="shourya/vault">
+    </div>
+    <div class="field">
+      <label>File Path</label>
+      <input type="text" id="gh-path" placeholder="sieve/startups.json" value="sieve/startups.json">
+    </div>
+    <div class="btn-row">
+      <button class="btn ghost" id="gh-cancel">Cancel</button>
+      <button class="btn primary" id="gh-submit">Connect</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// FACTOR DEFINITIONS
+// ============================================================
+const PILLARS = {
+  market: {
+    label: 'Market Structure',
+    factors: [
+      {id:'entrants', name:'Threat of New Entrants', hint:'5 = high barriers keep others out'},
+      {id:'suppliers', name:'Supplier Power', hint:'5 = startup holds leverage over suppliers'},
+      {id:'buyers', name:'Buyer Power', hint:'5 = customers have little leverage / low price sensitivity'},
+      {id:'substitutes', name:'Threat of Substitutes', hint:'5 = few credible alternatives exist'},
+      {id:'rivalry', name:'Competitive Rivalry', hint:'5 = fragmented or passive competitive set'},
+    ]
+  },
+  model: {
+    label: 'Business Model',
+    factors: [
+      {id:'ltvcac', name:'LTV : CAC Ratio', hint:'5 = strongly above 3:1 and improving'},
+      {id:'payback', name:'CAC Payback Period', hint:'5 = under ~6 months'},
+      {id:'margcost', name:'Marginal Cost Trend', hint:'5 = cost to serve falls sharply with scale'},
+      {id:'capint', name:'Capital Intensity', hint:'5 = asset-light, low capex to grow'},
+      {id:'durability', name:'Revenue Durability', hint:'5 = recurring, contracted, high switching cost'},
+    ]
+  },
+  customer: {
+    label: 'Customer / Demand',
+    factors: [
+      {id:'pain', name:'Pain Intensity / WTP', hint:'5 = urgent problem, proven willingness to pay'},
+      {id:'tam', name:'TAM Realism', hint:'5 = bottom-up sized, credible and large'},
+      {id:'concentration', name:'Customer Concentration', hint:'5 = broad base, no single customer risk'},
+      {id:'retention', name:'Retention / NPS Signal', hint:'5 = strong repeat usage or advocacy evidence'},
+    ]
+  },
+  team: {
+    label: 'Team & Execution',
+    factors: [
+      {id:'fmf', name:'Founder-Market Fit', hint:'5 = deep, earned insight into this exact problem'},
+      {id:'velocity', name:'Execution Velocity', hint:'5 = consistently ships and iterates fast'},
+      {id:'completeness', name:'Team Completeness', hint:'5 = key functions covered, no critical gaps'},
+      {id:'trackrecord', name:'Prior Track Record', hint:'5 = prior wins, relevant domain depth'},
+    ]
+  },
+  timing: {
+    label: 'Timing & Capital Efficiency',
+    factors: [
+      {id:'readiness', name:'Market Timing', hint:'5 = market is ready now, not too early or late'},
+      {id:'burn', name:'Burn Multiple', hint:'5 = capital-efficient, low burn per $ of growth'},
+      {id:'runway', name:'Runway', hint:'5 = 18+ months of runway at current burn'},
+      {id:'fundingfit', name:'Funding Environment Fit', hint:'5 = model matches what is fundable right now'},
+    ]
+  }
+};
+
+const STAGE_PRESETS = {
+  preseed: {market:15, model:10, customer:15, team:45, timing:15},
+  seed:    {market:18, model:15, customer:20, team:32, timing:15},
+  seriesa: {market:20, model:22, customer:23, team:20, timing:15},
+  growth:  {market:20, model:28, customer:27, team:15, timing:10},
+};
+
+let currentWeights = {...STAGE_PRESETS.seed};
+let library = [];
+let ghConfig = null; // {token, repo, path, sha}
+let compareSelected = new Set();
+let radarChartInstance = null;
+
+// ============================================================
+// RENDER FACTOR SLIDERS
+// ============================================================
+function renderPillar(pillarKey){
+  const container = document.getElementById('pillar-' + pillarKey);
+  const pillar = PILLARS[pillarKey];
+  container.innerHTML = pillar.factors.map(f => `
+    <div class="factor">
+      <div class="factor-head">
+        <span class="factor-name">${f.name}</span>
+        <span class="factor-val" id="val-${f.id}">3</span>
+      </div>
+      <input type="range" min="1" max="5" step="1" value="3" id="slider-${f.id}" data-pillar="${pillarKey}">
+      <div class="factor-hint">${f.hint}</div>
+    </div>
+  `).join('');
+
+  pillar.factors.forEach(f => {
+    const slider = document.getElementById('slider-' + f.id);
+    slider.addEventListener('input', () => {
+      document.getElementById('val-' + f.id).textContent = slider.value;
+      updatePillarAvg(pillarKey);
+      updateComposite();
+    });
+  });
+}
+
+function updatePillarAvg(pillarKey){
+  const pillar = PILLARS[pillarKey];
+  const vals = pillar.factors.map(f => parseInt(document.getElementById('slider-' + f.id).value));
+  const avg = vals.reduce((a,b)=>a+b,0) / vals.length;
+  document.getElementById('avg-' + pillarKey).textContent = avg.toFixed(1) + ' / 5';
+  const el = document.getElementById('avg-' + pillarKey);
+  el.style.color = avg >= 3.7 ? 'var(--good)' : avg >= 2.5 ? 'var(--warn)' : 'var(--bad)';
+  return avg;
+}
+
+function getAllPillarAvgs(){
+  const out = {};
+  Object.keys(PILLARS).forEach(k => { out[k] = updatePillarAvg(k); });
+  return out;
+}
+
+// ============================================================
+// WEIGHTS
+// ============================================================
+function renderWeights(){
+  const container = document.getElementById('weights-container');
+  container.innerHTML = Object.keys(PILLARS).map(k => `
+    <div class="weight-row">
+      <span class="wname">${PILLARS[k].label}</span>
+      <input type="range" min="0" max="60" step="1" value="${currentWeights[k]}" id="weight-${k}">
+      <span class="wval" id="wval-${k}">${currentWeights[k]}%</span>
+    </div>
+  `).join('');
+  Object.keys(PILLARS).forEach(k => {
+    document.getElementById('weight-' + k).addEventListener('input', (e) => {
+      currentWeights[k] = parseInt(e.target.value);
+      document.getElementById('wval-' + k).textContent = currentWeights[k] + '%';
+      updateWeightTotal();
+      updateComposite();
+    });
+  });
+  updateWeightTotal();
+}
+
+function updateWeightTotal(){
+  const total = Object.values(currentWeights).reduce((a,b)=>a+b,0);
+  const el = document.getElementById('weight-total');
+  el.textContent = total + '% allocated' + (total !== 100 ? ` (normalized to 100% in scoring)` : '');
+  el.className = 'weight-total ' + (total === 100 ? 'balanced' : 'unbalanced');
+}
+
+document.getElementById('in-stage').addEventListener('change', (e) => {
+  currentWeights = {...STAGE_PRESETS[e.target.value]};
+  renderWeights();
+  updateComposite();
+});
+
+// ============================================================
+// COMPOSITE SCORE
+// ============================================================
+function computeComposite(pillarAvgs, weights){
+  const total = Object.values(weights).reduce((a,b)=>a+b,0) || 1;
+  let score = 0;
+  Object.keys(pillarAvgs).forEach(k => {
+    const pillarScore100 = ((pillarAvgs[k] - 1) / 4) * 100; // map 1-5 -> 0-100
+    score += pillarScore100 * (weights[k] / total);
+  });
+  return score;
+}
+
+function verdictFor(score){
+  if (score >= 75) return ['Strong signal', 'good'];
+  if (score >= 58) return ['Worth pursuing, watch the gaps', 'warn'];
+  if (score >= 40) return ['Marginal — structural weaknesses present', 'warn'];
+  return ['Weak fundamentals across pillars', 'bad'];
+}
+
+function updateComposite(){
+  const avgs = getAllPillarAvgs();
+  const score = computeComposite(avgs, currentWeights);
+  document.getElementById('composite-score').textContent = score.toFixed(1);
+  const [verdict, tone] = verdictFor(score);
+  document.getElementById('composite-verdict').textContent = verdict;
+  document.getElementById('composite-score').style.color = tone === 'good' ? 'var(--good)' : tone === 'bad' ? 'var(--bad)' : 'var(--amber-bright)';
+  const weakest = Object.keys(avgs).reduce((a,b) => avgs[a] < avgs[b] ? a : b);
+  document.getElementById('composite-sub').textContent = `Weakest pillar: ${PILLARS[weakest].label} (${avgs[weakest].toFixed(1)}/5)`;
+  return score;
+}
+
+// ============================================================
+// SAVE / RESET
+// ============================================================
+document.getElementById('btn-reset').addEventListener('click', () => {
+  Object.keys(PILLARS).forEach(renderPillar);
+  document.getElementById('in-name').value = '';
+  updateComposite();
+});
+
+document.getElementById('btn-save').addEventListener('click', async () => {
+  const name = document.getElementById('in-name').value.trim();
+  if (!name){ alert('Name the startup before saving.'); return; }
+  const avgs = getAllPillarAvgs();
+  const score = computeComposite(avgs, currentWeights);
+  const entry = {
+    id: 'sv_' + Date.now(),
+    name,
+    sector: document.getElementById('in-sector').value,
+    stage: document.getElementById('in-stage').value,
+    weights: {...currentWeights},
+    pillarScores: {...avgs},
+    compositeScore: score,
+    factorDetail: {},
+    createdAt: new Date().toISOString(),
+  };
+  Object.keys(PILLARS).forEach(pk => {
+    PILLARS[pk].factors.forEach(f => {
+      entry.factorDetail[f.id] = parseInt(document.getElementById('slider-' + f.id).value);
+    });
+  });
+  library.unshift(entry);
+  renderLibrary();
+  updateHeaderStats();
+  await persistLibrary();
+  document.getElementById('btn-save').textContent = 'Saved ✓';
+  setTimeout(() => document.getElementById('btn-save').textContent = 'Save to Library', 1400);
+});
+
+// ============================================================
+// LIBRARY VIEW
+// ============================================================
+let sortKey = 'compositeScore', sortDir = -1;
+
+function renderLibrary(){
+  const el = document.getElementById('library-content');
+  if (library.length === 0){
+    el.innerHTML = `<div class="empty"><div class="big">No startups scored yet</div>Run one through the sieve first.</div>`;
+    return;
+  }
+  const sorted = [...library].sort((a,b) => {
+    let av = a[sortKey], bv = b[sortKey];
+    if (typeof av === 'string') return sortDir * av.localeCompare(bv);
+    return sortDir * (av - bv);
+  });
+  el.innerHTML = `
+    <table>
+      <thead><tr>
+        <th data-key="name">Name</th>
+        <th data-key="sector">Sector</th>
+        <th data-key="stage">Stage</th>
+        <th data-key="compositeScore">Index</th>
+        <th>Pillars (M/B/C/T/E)</th>
+        <th></th>
+      </tr></thead>
+      <tbody>
+        ${sorted.map(s => `
+          <tr>
+            <td class="tname">${s.name}</td>
+            <td class="tag">${s.sector}</td>
+            <td class="tag">${s.stage}</td>
+            <td><span class="score-pill ${pillClass(s.compositeScore)}">${s.compositeScore.toFixed(1)}</span></td>
+            <td class="tag">${Object.keys(PILLARS).map(k => s.pillarScores[k].toFixed(1)).join(' / ')}</td>
+            <td><button class="icon-btn" onclick="deleteEntry('${s.id}')">✕</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+  el.querySelectorAll('th[data-key]').forEach(th => {
+    th.addEventListener('click', () => {
+      const key = th.dataset.key;
+      if (sortKey === key) sortDir *= -1; else { sortKey = key; sortDir = -1; }
+      renderLibrary();
+    });
+  });
+}
+
+function pillClass(score){
+  if (score >= 65) return 'score-high';
+  if (score >= 45) return 'score-mid';
+  return 'score-low';
+}
+
+async function deleteEntry(id){
+  library = library.filter(s => s.id !== id);
+  renderLibrary();
+  updateHeaderStats();
+  renderCompareChips();
+  await persistLibrary();
+}
+
+function updateHeaderStats(){
+  document.getElementById('stat-count').textContent = library.length;
+  if (library.length === 0){
+    document.getElementById('stat-avg').textContent = '—';
+  } else {
+    const avg = library.reduce((a,s) => a + s.compositeScore, 0) / library.length;
+    document.getElementById('stat-avg').textContent = avg.toFixed(1);
+  }
+}
+
+// ============================================================
+// COMPARE VIEW
+// ============================================================
+function renderCompareChips(){
+  const el = document.getElementById('compare-select');
+  if (library.length === 0){
+    el.innerHTML = `<div class="empty" style="padding:20px;">Score some startups first.</div>`;
+    return;
+  }
+  el.innerHTML = library.map(s => `
+    <div class="compare-chip ${compareSelected.has(s.id) ? 'selected' : ''}" data-id="${s.id}">${s.name}</div>
+  `).join('');
+  el.querySelectorAll('.compare-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const id = chip.dataset.id;
+      if (compareSelected.has(id)) compareSelected.delete(id);
+      else { if (compareSelected.size >= 6){ alert('Compare up to 6 at a time for readability.'); return; } compareSelected.add(id); }
+      renderCompareChips();
+      renderCompareChart();
+      renderCompareTable();
+    });
+  });
+}
+
+const CHIP_COLORS = ['#e0a655','#7d8461','#a6502f','#8a9bb0','#b07db0','#6ea89b'];
+
+function renderCompareChart(){
+  const ctx = document.getElementById('radar-chart');
+  const selected = library.filter(s => compareSelected.has(s.id));
+  if (radarChartInstance) radarChartInstance.destroy();
+  if (selected.length === 0){
+    return;
+  }
+  const labels = Object.keys(PILLARS).map(k => PILLARS[k].label);
+  radarChartInstance = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels,
+      datasets: selected.map((s, i) => ({
+        label: s.name,
+        data: Object.keys(PILLARS).map(k => s.pillarScores[k]),
+        borderColor: CHIP_COLORS[i % CHIP_COLORS.length],
+        backgroundColor: CHIP_COLORS[i % CHIP_COLORS.length] + '22',
+        borderWidth: 2,
+        pointBackgroundColor: CHIP_COLORS[i % CHIP_COLORS.length],
+      }))
+    },
+    options: {
+      scales: {
+        r: {
+          min: 0, max: 5,
+          grid: { color: '#35302a' },
+          angleLines: { color: '#35302a' },
+          pointLabels: { color: '#a89d8a', font: { family: 'IBM Plex Mono', size: 11 } },
+          ticks: { color: '#766c5d', backdropColor: 'transparent', stepSize: 1 }
+        }
+      },
+      plugins: {
+        legend: { labels: { color: '#e8dfd0', font: { family: 'IBM Plex Mono', size: 11 } } }
+      }
+    }
+  });
+}
+
+function renderCompareTable(){
+  const el = document.getElementById('compare-table');
+  const selected = library.filter(s => compareSelected.has(s.id)).sort((a,b) => b.compositeScore - a.compositeScore);
+  if (selected.length === 0){
+    el.innerHTML = `<div class="empty" style="padding:30px;">Select startups above to compare.</div>`;
+    return;
+  }
+  el.innerHTML = `
+    <table>
+      <thead><tr><th>Rank</th><th>Name</th><th>Index</th>${Object.keys(PILLARS).map(k=>`<th>${PILLARS[k].label}</th>`).join('')}</tr></thead>
+      <tbody>
+        ${selected.map((s,i) => `
+          <tr>
+            <td class="tag">#${i+1}</td>
+            <td class="tname">${s.name}</td>
+            <td><span class="score-pill ${pillClass(s.compositeScore)}">${s.compositeScore.toFixed(1)}</span></td>
+            ${Object.keys(PILLARS).map(k => `<td>${s.pillarScores[k].toFixed(1)}</td>`).join('')}
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+// ============================================================
+// TABS
+// ============================================================
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('view-' + btn.dataset.view).classList.add('active');
+    if (btn.dataset.view === 'library') renderLibrary();
+    if (btn.dataset.view === 'compare'){ renderCompareChips(); renderCompareChart(); renderCompareTable(); }
+  });
+});
+
+// ============================================================
+// GITHUB PERSISTENCE
+// ============================================================
+const modal = document.getElementById('modal-connect');
+document.getElementById('btn-connect').addEventListener('click', () => modal.classList.add('active'));
+document.getElementById('gh-cancel').addEventListener('click', () => modal.classList.remove('active'));
+
+document.getElementById('gh-submit').addEventListener('click', async () => {
+  const token = document.getElementById('gh-token').value.trim();
+  const repo = document.getElementById('gh-repo').value.trim();
+  const path = document.getElementById('gh-path').value.trim() || 'sieve/startups.json';
+  if (!token || !repo){ alert('Token and repo are required.'); return; }
+  ghConfig = { token, repo, path, sha: null };
+  modal.classList.remove('active');
+  await loadFromGitHub();
+});
+
+async function loadFromGitHub(){
+  setSyncStatus('connecting');
+  try {
+    const res = await fetch(`https://api.github.com/repos/${ghConfig.repo}/contents/${ghConfig.path}`, {
+      headers: { Authorization: `token ${ghConfig.token}`, Accept: 'application/vnd.github+json' }
+    });
+    if (res.status === 404){
+      ghConfig.sha = null;
+      library = [];
+      setSyncStatus('connected', 'Connected — no existing file, will create on first save');
+    } else if (res.ok){
+      const data = await res.json();
+      ghConfig.sha = data.sha;
+      const content = JSON.parse(decodeURIComponent(escape(atob(data.content))));
+      library = Array.isArray(content) ? content : [];
+      setSyncStatus('connected', `Connected — loaded ${library.length} startups from ${ghConfig.repo}`);
+    } else {
+      throw new Error('GitHub returned ' + res.status);
+    }
+    renderLibrary();
+    updateHeaderStats();
+    renderCompareChips();
+  } catch (err) {
+    setSyncStatus('error', 'Connection failed: ' + err.message);
+  }
+}
+
+async function persistLibrary(){
+  if (!ghConfig) return; // local-only mode
+  try {
+    const content = btoa(unescape(encodeURIComponent(JSON.stringify(library, null, 2))));
+    const body = {
+      message: `SIEVE: update startups (${library.length} total)`,
+      content,
+      ...(ghConfig.sha ? { sha: ghConfig.sha } : {})
+    };
+    const res = await fetch(`https://api.github.com/repos/${ghConfig.repo}/contents/${ghConfig.path}`, {
+      method: 'PUT',
+      headers: { Authorization: `token ${ghConfig.token}`, Accept: 'application/vnd.github+json' },
+      body: JSON.stringify(body)
+    });
+    if (res.ok){
+      const data = await res.json();
+      ghConfig.sha = data.content.sha;
+      setSyncStatus('connected', `Synced — ${library.length} startups saved to ${ghConfig.repo}`);
+    } else {
+      throw new Error('GitHub returned ' + res.status);
+    }
+  } catch (err) {
+    setSyncStatus('error', 'Sync failed: ' + err.message);
+  }
+}
+
+function setSyncStatus(state, msg){
+  const dot = document.getElementById('sync-dot');
+  const status = document.getElementById('sync-status');
+  dot.classList.toggle('connected', state === 'connected');
+  if (msg) status.textContent = msg;
+  else if (state === 'connecting') status.textContent = 'Connecting…';
+}
+
+// ============================================================
+// INIT
+// ============================================================
+Object.keys(PILLARS).forEach(renderPillar);
+renderWeights();
+updateComposite();
+renderLibrary();
+updateHeaderStats();
+</script>
+</body>
+</html>
